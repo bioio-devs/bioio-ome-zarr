@@ -48,9 +48,15 @@ def resize(
         chunk_output_shape = tuple(
             np.ceil(np.array(image_block.shape) * factors).astype(int)
         )
-        return skimage.transform.resize(
+        resized = skimage.transform.resize(
             image_block, chunk_output_shape, *args, **kwargs
-        ).astype(image_block.dtype)
+        )
+        # Interpolated integer data comes back as floats; round, don't truncate.
+        if np.issubdtype(image_block.dtype, np.integer) and np.issubdtype(
+            resized.dtype, np.floating
+        ):
+            resized = np.rint(resized)
+        return resized.astype(image_block.dtype)
 
     output_slices = tuple(slice(0, d) for d in output_shape)
     output = da.map_blocks(

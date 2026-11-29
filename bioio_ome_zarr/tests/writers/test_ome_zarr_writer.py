@@ -766,6 +766,62 @@ def test_two_processes_attach_and_write_match_source(tmp_path: pathlib.Path) -> 
     assert_valid_ome_zarr(out_store)
 
 
+@pytest.mark.parametrize("write_path", ["full_volume", "timepoints", "open_region"])
+@pytest.mark.parametrize("downsample_filter", [None, "linear"])
+def test_downsample_filter(
+    tmp_path: pathlib.Path,
+    downsample_filter: Optional[Literal["linear"]],
+    write_path: str,
+) -> None:
+    # Arrange
+    level_shapes = [(2, 2, 1, 32, 32), (2, 2, 1, 16, 16), (2, 2, 1, 8, 8)]
+    source = (
+        np.arange(np.prod(level_shapes[0]), dtype=np.uint16).reshape(level_shapes[0])
+        * 7
+        + 1000
+    )
+    filter_kwargs: Dict[str, Any] = (
+        {} if downsample_filter is None else {"downsample_filter": downsample_filter}
+    )
+    store = str(tmp_path / "out.zarr")
+
+    # Act
+    writer = OMEZarrWriter(
+        store=store,
+        level_shapes=level_shapes,
+        dtype=source.dtype,
+        chunk_shape=[(1, 1, 1, 16, 16), (1, 1, 1, 8, 8), (1, 1, 1, 4, 4)],
+        **filter_kwargs,
+    )
+
+    if write_path == "full_volume":
+        writer.write_full_volume(source)
+    elif write_path == "timepoints":
+        writer.write_timepoints(source)
+    else:
+        writer.initialize()
+        region = tuple(slice(0, size) for size in source.shape)
+        OMEZarrWriter.open(store, **filter_kwargs).write_region(source, region)
+
+    # Assert
+    root = zarr.open_group(store, mode="r")
+    expected = source
+    np.testing.assert_array_equal(root["0"][...], expected)
+    for level in range(1, len(level_shapes)):
+        if downsample_filter == "linear":
+            # Halving Y/X linearly is the mean of each 2x2 block.
+            mean = (
+                expected[..., 0::2, 0::2].astype(float)
+                + expected[..., 0::2, 1::2]
+                + expected[..., 1::2, 0::2]
+                + expected[..., 1::2, 1::2]
+            ) / 4
+            expected = np.rint(mean).astype(source.dtype)
+        else:
+            expected = expected[..., 1::2, 1::2]
+        np.testing.assert_array_equal(root[str(level)][...], expected)
+
+
 @pytest.mark.parametrize("zarr_format", [2, 3])
 def test_write_to_remote_store(zarr_format: int) -> None:
     """

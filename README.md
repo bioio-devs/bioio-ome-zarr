@@ -120,6 +120,7 @@ writer.write_full_volume(data)
 | **axes_types**          | `list[str]` or `None`                                     | Axis types; defaults to `["time","channel","space", …]`.                                                                                                    |                          |
 | **axes_units**          | `list[str]`or`None`                                       | Physical units per axis. |
 | **physical_pixel_size** | `list[float]` or `None`                                   | Level‑0 physical scale per axis.                                                                                                                            |                          |
+| **downsample_filter**   | `Literal["nearest", "linear"]`                            | Filter for the lower pyramid levels. `"nearest"` (default) or `"linear"` interpolation.  |
 
 **Methods**
 
@@ -135,8 +136,8 @@ writer.write_full_volume(data)
 * `initialize() -> None`
   Eagerly create the root group, per‑level arrays, and metadata (otherwise done lazily on first write). Call once before issuing concurrent `write_region` calls.
 
-* `OMEZarrWriter.open(store) -> OMEZarrWriter` *(classmethod)*
-  Attach a writer to an **already‑initialized** store and write regions into it without re‑creating arrays or metadata. This is the multiprocess‑friendly counterpart to `initialize()`: one process creates the store, each worker process calls `open(store)` and writes a disjoint region.
+* `OMEZarrWriter.open(store, *, downsample_filter="nearest") -> OMEZarrWriter` *(classmethod)*
+  Attach a writer to an **already‑initialized** store and write regions into it without re‑creating arrays or metadata. This is the multiprocess‑friendly counterpart to `initialize()`: one process creates the store, each worker process calls `open(store)` and writes a disjoint region. `downsample_filter` is not stored with the data, so pass the same value used to create the store.
 
 * `preview_metadata() -> dict[str, Any]`
   Returns the NGFF metadata dict(s) that would be written (no IO).
