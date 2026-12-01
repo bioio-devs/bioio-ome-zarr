@@ -822,6 +822,22 @@ def test_downsample_filter(
         np.testing.assert_array_equal(root[str(level)][...], expected)
 
 
+def test_invalid_downsample_filter_raises(tmp_path: pathlib.Path) -> None:
+    # Arrange
+    store = str(tmp_path / "out.zarr")
+
+    # Act / Assert
+    with pytest.raises(ValueError, match="downsample_filter"):
+        OMEZarrWriter(
+            store=store,
+            level_shapes=[(1, 1, 1, 8, 8)],
+            dtype=np.uint8,
+            downsample_filter=cast(Any, "bilinear"),
+        )
+    with pytest.raises(ValueError, match="downsample_filter"):
+        OMEZarrWriter.open(store, downsample_filter=cast(Any, "bilinear"))
+
+
 @pytest.mark.parametrize("zarr_format", [2, 3])
 def test_write_to_remote_store(zarr_format: int) -> None:
     """

@@ -243,6 +243,11 @@ class OMEZarrWriter:
         """
         if len(level_shapes) == 0:
             raise ValueError("level_shapes cannot be empty")
+        if downsample_filter not in _RESIZE_KWARGS:
+            raise ValueError(
+                f"downsample_filter must be one of {list(_RESIZE_KWARGS)}, "
+                f"got {downsample_filter!r}"
+            )
         self.downsample_filter = downsample_filter
 
         self.store = store
@@ -441,6 +446,11 @@ class OMEZarrWriter:
         OMEZarrWriter
             A writer whose ``datasets`` reference the store's level arrays.
         """
+        if downsample_filter not in _RESIZE_KWARGS:
+            raise ValueError(
+                f"downsample_filter must be one of {list(_RESIZE_KWARGS)}, "
+                f"got {downsample_filter!r}"
+            )
         self = cls.__new__(cls)
         self.downsample_filter = downsample_filter
         self.store = store
