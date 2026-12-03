@@ -27,6 +27,13 @@ from .utils import (
 AttributesSpec = Union[Dict[str, Any], List[Dict[str, Any]]]
 MultiResolutionShapeSpec = Union[DimSeq, PerLevelDimSeq]
 
+# skimage.transform.resize kwargs per downsample_filter. Linear needs
+# preserve_range so integer data is not rescaled to [0, 1].
+_RESIZE_KWARGS: Dict[str, Dict[str, Any]] = {
+    "nearest": {"order": 0},
+    "linear": {"order": 1, "preserve_range": True, "anti_aliasing": False},
+}
+
 
 # ---------------------
 # Helpers
@@ -180,6 +187,7 @@ class OMEZarrWriter:
         axes_units: Optional[List[Optional[str]]] = None,
         physical_pixel_size: Optional[List[float]] = None,
         attributes: Optional[AttributesSpec] = None,
+        downsample_filter: Literal["nearest", "linear"] = "nearest",
     ) -> None:
         """
         Initialize the writer and capture core configuration. Arrays and
@@ -230,9 +238,17 @@ class OMEZarrWriter:
             Physical scale at level 0 for each axis.
         attributes : Optional[Union[Dict[str, Any], List[Dict[str, Any]]]]
             Extra key/values merged into the root group's attributes.
+        downsample_filter : Literal["nearest", "linear"]
+            Filter used to downsample lower pyramid levels. Default: "nearest".
         """
         if len(level_shapes) == 0:
             raise ValueError("level_shapes cannot be empty")
+        if downsample_filter not in _RESIZE_KWARGS:
+            raise ValueError(
+                f"downsample_filter must be one of {list(_RESIZE_KWARGS)}, "
+                f"got {downsample_filter!r}"
+            )
+        self.downsample_filter = downsample_filter
 
         self.store = store
         self._use_zip: bool = isinstance(store, ZipStore) or (
@@ -401,7 +417,12 @@ class OMEZarrWriter:
         self._initialize()
 
     @classmethod
-    def open(cls, store: Union[str, zarr.storage.StoreLike]) -> "OMEZarrWriter":
+    def open(
+        cls,
+        store: Union[str, zarr.storage.StoreLike],
+        *,
+        downsample_filter: Literal["nearest", "linear"] = "nearest",
+    ) -> "OMEZarrWriter":
         """
         Attach a writer to an existing, already-initialized OME-Zarr store so
         its regions can be written via :meth:`write_region`, without creating or
@@ -417,13 +438,21 @@ class OMEZarrWriter:
         ----------
         store : Union[str, zarr.storage.StoreLike]
             Path/URL or store of an existing OME-Zarr group.
+        downsample_filter : Literal["nearest", "linear"]
+            Filter used to downsample lower pyramid levels.
 
         Returns
         -------
         OMEZarrWriter
             A writer whose ``datasets`` reference the store's level arrays.
         """
+        if downsample_filter not in _RESIZE_KWARGS:
+            raise ValueError(
+                f"downsample_filter must be one of {list(_RESIZE_KWARGS)}, "
+                f"got {downsample_filter!r}"
+            )
         self = cls.__new__(cls)
+        self.downsample_filter = downsample_filter
         self.store = store
         self._use_zip = isinstance(store, ZipStore) or (
             isinstance(store, str) and store.lower().endswith((".ozx", ".zip"))
@@ -478,7 +507,9 @@ class OMEZarrWriter:
         for level_index, level_shape in enumerate(self.level_shapes):
             if level_index > 0:
                 # Iterative downsample from previous level
-                cur = resize(cur, tuple(level_shape), order=0)
+                cur = resize(
+                    cur, tuple(level_shape), **_RESIZE_KWARGS[self.downsample_filter]
+                )
 
             # Align dask to destination chunking
             tgt_chunks = self.datasets[level_index].chunks
@@ -601,7 +632,9 @@ class OMEZarrWriter:
             if level_index > 0:
                 nextshape = list(self.level_shapes[level_index])
                 nextshape[axis_t] = total_T
-                cur = resize(cur, tuple(nextshape), order=0).astype(cur.dtype)
+                cur = resize(
+                    cur, tuple(nextshape), **_RESIZE_KWARGS[self.downsample_filter]
+                ).astype(cur.dtype)
 
             # Align to target chunks
             tgt_chunks = self.datasets[level_index].chunks
@@ -672,7 +705,9 @@ class OMEZarrWriter:
                     max(1, int((region[ax].stop - region[ax].start) * scales[ax]))
                     for ax in range(data.ndim)
                 )
-                cur = resize(cur, scaled_shape, order=0).astype(data.dtype)
+                cur = resize(
+                    cur, scaled_shape, **_RESIZE_KWARGS[self.downsample_filter]
+                ).astype(data.dtype)
                 region_level = tuple(
                     slice(
                         int(region[ax].start * scales[ax]),
