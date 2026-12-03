@@ -30,21 +30,14 @@ class ZarrLevel:
 
 
 def resize(
-    image: da.Array, output_shape: Tuple[int, ...], *args: Any, **kwargs: Any
-) -> da.Array:
+    image: Union[da.Array, np.ndarray],
+    output_shape: Tuple[int, ...],
+    *args: Any,
+    **kwargs: Any,
+) -> Union[da.Array, np.ndarray]:
     factors = np.array(output_shape) / np.array(image.shape, float)
-    better_chunksize = tuple(
-        np.maximum(1, np.ceil(np.array(image.chunksize) * factors) / factors).astype(
-            int
-        )
-    )
-    image_prepared = image.rechunk(better_chunksize)
 
-    block_output_shape = tuple(
-        np.ceil(np.array(better_chunksize) * factors).astype(int)
-    )
-
-    def resize_block(image_block: da.Array, block_info: dict) -> da.Array:
+    def resize_block(image_block: np.ndarray) -> np.ndarray:
         chunk_output_shape = tuple(
             np.ceil(np.array(image_block.shape) * factors).astype(int)
         )
@@ -59,6 +52,21 @@ def resize(
         return resized.astype(image_block.dtype)
 
     output_slices = tuple(slice(0, d) for d in output_shape)
+
+    if isinstance(image, np.ndarray):
+        return resize_block(image)[output_slices]
+
+    better_chunksize = tuple(
+        np.maximum(1, np.ceil(np.array(image.chunksize) * factors) / factors).astype(
+            int
+        )
+    )
+    image_prepared = image.rechunk(better_chunksize)
+
+    block_output_shape = tuple(
+        np.ceil(np.array(better_chunksize) * factors).astype(int)
+    )
+
     output = da.map_blocks(
         resize_block, image_prepared, dtype=image.dtype, chunks=block_output_shape
     )[output_slices]
