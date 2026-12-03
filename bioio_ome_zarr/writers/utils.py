@@ -32,7 +32,7 @@ class ZarrLevel:
 def resize(
     image: Union[da.Array, np.ndarray],
     output_shape: Tuple[int, ...],
-    *args: Any,
+    order: Optional[int] = None,
     **kwargs: Any,
 ) -> Union[da.Array, np.ndarray]:
     factors = np.array(output_shape) / np.array(image.shape, float)
@@ -44,11 +44,7 @@ def resize(
         # Nearest-neighbour on integer data is plain index selection. These are
         # the source pixels skimage (scipy zoom, grid_mode=True) picks, so the
         # output is identical. Floats stay on skimage, which anti-aliases them.
-        if (
-            not args
-            and kwargs == {"order": 0}
-            and np.issubdtype(image_block.dtype, np.integer)
-        ):
+        if order == 0 and not kwargs and np.issubdtype(image_block.dtype, np.integer):
             for axis, (size, out_size) in enumerate(
                 zip(image_block.shape, chunk_output_shape)
             ):
@@ -61,7 +57,7 @@ def resize(
                     )
             return image_block
         resized = skimage.transform.resize(
-            image_block, chunk_output_shape, *args, **kwargs
+            image_block, chunk_output_shape, order=order, **kwargs
         )
         # Interpolated integer data comes back as floats; round, don't truncate.
         if np.issubdtype(image_block.dtype, np.integer) and np.issubdtype(
