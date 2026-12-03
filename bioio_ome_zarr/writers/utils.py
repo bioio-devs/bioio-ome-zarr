@@ -41,6 +41,25 @@ def resize(
         chunk_output_shape = tuple(
             np.ceil(np.array(image_block.shape) * factors).astype(int)
         )
+        # Nearest-neighbour on integer data is plain index selection. These are
+        # the source pixels skimage (scipy zoom, grid_mode=True) picks, so the
+        # output is identical. Floats stay on skimage, which anti-aliases them.
+        if (
+            not args
+            and kwargs == {"order": 0}
+            and np.issubdtype(image_block.dtype, np.integer)
+        ):
+            for axis, (size, out_size) in enumerate(
+                zip(image_block.shape, chunk_output_shape)
+            ):
+                if size != out_size:
+                    indices = np.floor(
+                        (np.arange(out_size) + 0.5) * (size / out_size)
+                    ).astype(np.intp)
+                    image_block = np.take(
+                        image_block, np.minimum(indices, size - 1), axis=axis
+                    )
+            return image_block
         resized = skimage.transform.resize(
             image_block, chunk_output_shape, *args, **kwargs
         )
