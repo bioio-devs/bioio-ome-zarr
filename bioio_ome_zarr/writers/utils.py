@@ -30,9 +30,47 @@ class ZarrLevel:
 
 
 def resize(
-    image: da.Array, output_shape: Tuple[int, ...], *args: Any, **kwargs: Any
-) -> da.Array:
+    image: Union[da.Array, np.ndarray],
+    output_shape: Tuple[int, ...],
+    order: Optional[int] = None,
+    **kwargs: Any,
+) -> Union[da.Array, np.ndarray]:
     factors = np.array(output_shape) / np.array(image.shape, float)
+
+    def resize_block(image_block: np.ndarray) -> np.ndarray:
+        chunk_output_shape = tuple(
+            np.ceil(np.array(image_block.shape) * factors).astype(int)
+        )
+        # Nearest-neighbour on integer data is plain index selection. These are
+        # the source pixels skimage (scipy zoom, grid_mode=True) picks, so the
+        # output is identical. Floats stay on skimage, which anti-aliases them.
+        if order == 0 and not kwargs and np.issubdtype(image_block.dtype, np.integer):
+            for axis, (size, out_size) in enumerate(
+                zip(image_block.shape, chunk_output_shape)
+            ):
+                if size != out_size:
+                    indices = np.floor(
+                        (np.arange(out_size) + 0.5) * (size / out_size)
+                    ).astype(np.intp)
+                    image_block = np.take(
+                        image_block, np.minimum(indices, size - 1), axis=axis
+                    )
+            return image_block
+        resized = skimage.transform.resize(
+            image_block, chunk_output_shape, order=order, **kwargs
+        )
+        # Interpolated integer data comes back as floats; round, don't truncate.
+        if np.issubdtype(image_block.dtype, np.integer) and np.issubdtype(
+            resized.dtype, np.floating
+        ):
+            resized = np.rint(resized)
+        return resized.astype(image_block.dtype)
+
+    output_slices = tuple(slice(0, d) for d in output_shape)
+
+    if isinstance(image, np.ndarray):
+        return resize_block(image)[output_slices]
+
     better_chunksize = tuple(
         np.maximum(1, np.ceil(np.array(image.chunksize) * factors) / factors).astype(
             int
@@ -44,21 +82,6 @@ def resize(
         np.ceil(np.array(better_chunksize) * factors).astype(int)
     )
 
-    def resize_block(image_block: da.Array, block_info: dict) -> da.Array:
-        chunk_output_shape = tuple(
-            np.ceil(np.array(image_block.shape) * factors).astype(int)
-        )
-        resized = skimage.transform.resize(
-            image_block, chunk_output_shape, *args, **kwargs
-        )
-        # Interpolated integer data comes back as floats; round, don't truncate.
-        if np.issubdtype(image_block.dtype, np.integer) and np.issubdtype(
-            resized.dtype, np.floating
-        ):
-            resized = np.rint(resized)
-        return resized.astype(image_block.dtype)
-
-    output_slices = tuple(slice(0, d) for d in output_shape)
     output = da.map_blocks(
         resize_block, image_prepared, dtype=image.dtype, chunks=block_output_shape
     )[output_slices]
