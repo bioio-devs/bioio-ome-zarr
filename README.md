@@ -120,7 +120,7 @@ writer.write_full_volume(data)
 | **axes_types**          | `list[str]` or `None`                                     | Axis types; defaults to `["time","channel","space", …]`.                                                                                                    |                          |
 | **axes_units**          | `list[str]`or`None`                                       | Physical units per axis. |
 | **physical_pixel_size** | `list[float]` or `None`                                   | Level‑0 physical scale per axis.                                                                                                                            |                          |
-| **downsample_filter**   | `Literal["nearest", "linear"]`                            | Filter for the lower pyramid levels. `"nearest"` (default) or `"linear"` interpolation.  |
+| **downsample_filter**   | `Literal["nearest", "linear"]`                            | Filter for the lower pyramid levels. `"nearest"` (default) or `"linear"` interpolation. Do not use `"linear"` for segmentations. |
 
 **Methods**
 

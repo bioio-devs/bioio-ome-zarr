@@ -240,6 +240,8 @@ class OMEZarrWriter:
             Extra key/values merged into the root group's attributes.
         downsample_filter : Literal["nearest", "linear"]
             Filter used to downsample lower pyramid levels. Default: "nearest".
+            Do not use "linear" for segmentations or label images, since
+            interpolation creates label values that are not in the data.
         """
         if len(level_shapes) == 0:
             raise ValueError("level_shapes cannot be empty")
@@ -439,7 +441,9 @@ class OMEZarrWriter:
         store : Union[str, zarr.storage.StoreLike]
             Path/URL or store of an existing OME-Zarr group.
         downsample_filter : Literal["nearest", "linear"]
-            Filter used to downsample lower pyramid levels.
+            Filter used to downsample lower pyramid levels. Do not use
+            "linear" for segmentations or label images, since interpolation
+            creates label values that are not in the data.
 
         Returns
         -------
