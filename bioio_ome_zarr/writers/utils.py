@@ -1,4 +1,5 @@
 import math
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
@@ -97,6 +98,12 @@ def add_zarr_level(
     """
     Append one more resolution level to an OME-Zarr, writing in T-slices.
     """
+    warnings.warn(
+        "add_zarr_level() is deprecated and will be removed in the next release. "
+        "Use write_region() instead.",
+        FutureWarning,
+        stacklevel=2,
+    )
     rdr = Reader(existing_zarr)
     levels = list(rdr.resolution_levels)
     if not levels:

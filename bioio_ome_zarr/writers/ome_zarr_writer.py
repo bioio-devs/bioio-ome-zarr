@@ -1,4 +1,5 @@
 import json
+import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union, cast
 
@@ -492,6 +493,13 @@ class OMEZarrWriter:
             Array matching level-0 shape. If NumPy, it will be wrapped into a
             Dask array with level-0 chunking.
         """
+        warnings.warn(
+            "write_full_volume() is deprecated and will be removed in the next "
+            "release. "
+            "Use write_region() instead.",
+            FutureWarning,
+            stacklevel=2,
+        )
         self._initialize()
 
         cur = (
@@ -557,6 +565,12 @@ class OMEZarrWriter:
             that fits within both the source (from ``start_T_src``) and destination
             (from ``start_T_dest``).
         """
+        warnings.warn(
+            "write_timepoints() is deprecated and will be removed in the next release. "
+            "Use write_region() instead.",
+            FutureWarning,
+            stacklevel=2,
+        )
         self._initialize()
 
         writer_axes = [a.lower() for a in self.axes.names]
