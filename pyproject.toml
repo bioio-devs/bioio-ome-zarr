@@ -23,6 +23,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
 ]
 dynamic = ["version"]
 dependencies = [
@@ -53,7 +54,6 @@ test = [
   "pytest-cov>=2.9.0",
   "pytest-raises>=0.11",
   "ome-zarr-models>=1.4,<2",
-  "pydantic<2.13",
   "pydantic-zarr<0.11",
 ]
 
