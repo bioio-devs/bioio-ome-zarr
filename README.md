@@ -52,6 +52,8 @@ print(image.get_image_dask_data())
 
 ## Writing OME-Zarr Stores
 
+> **Deprecation notice:** `write_full_volume`, `write_timepoints`, and `add_zarr_level` are deprecated and will be removed in the next release. Use `write_region` instead (see below).
+
 The `OMEZarrWriter` can write **both** Zarr v2 (NGFF 0.4) and Zarr v3 (NGFF 0.5) formats.
 
 ### basic writer example (2D YX)
