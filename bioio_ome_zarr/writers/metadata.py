@@ -205,7 +205,8 @@ class MetadataParams:
     channels : Optional[List[Channel]]
         OMERO-style channel metadata; if None, defaults are inferred.
     rdefs : Optional[Dict[str, Any]]
-        OMERO rendering defaults (placed under ome->omero->rdefs for 0.5).
+        OMERO rendering defaults (stored under omero->rdefs in 0.4 and
+        ome->omero->rdefs in 0.5).
     creator_info : Optional[Dict[str, Any]]
         Optional creator block stored under ome->_creator (0.5).
     root_transform : Optional[Dict[str, Any]]
@@ -320,7 +321,11 @@ def _build_ngff_v04(p: MetadataParams) -> Tuple[List[Dict[str, Any]], Dict[str, 
         "name": p.image_name,
         "version": OME_NGFF_VERSION_V04,
         "channels": channel_list,
-        "rdefs": {"defaultT": 0, "defaultZ": max(0, size_z // 2), "model": "color"},
+        "rdefs": (
+            p.rdefs
+            if p.rdefs is not None
+            else {"defaultT": 0, "defaultZ": max(0, size_z // 2), "model": "color"}
+        ),
     }
     return multiscales, omero
 

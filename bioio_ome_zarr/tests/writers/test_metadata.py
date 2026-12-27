@@ -1,7 +1,11 @@
+import pathlib
 from typing import Any, Dict, List, Optional
 
+import numpy as np
 import pytest
+import zarr
 
+from bioio_ome_zarr.writers import OMEZarrWriter
 from bioio_ome_zarr.writers.metadata import Axes
 
 
@@ -38,3 +42,24 @@ def test_axes_types(
     meta = ax.to_metadata()
     assert [d.get("type") for d in meta] == expected_types
     assert all(("type" in d) == (t is not None) for d, t in zip(meta, expected_types))
+
+
+@pytest.mark.parametrize(
+    "rdefs", [None, {"defaultT": 1, "defaultZ": 0, "model": "greyscale"}]
+)
+def test_write_v04_rendering_defaults(
+    tmp_path: pathlib.Path, rdefs: Optional[dict]
+) -> None:
+    store = str(tmp_path / "render.ome.zarr")
+    data = np.arange(2 * 4 * 6 * 8, dtype=np.uint16).reshape(2, 1, 4, 6, 8)
+    with OMEZarrWriter(
+        store, data.shape, data.dtype, zarr_format=2, rdefs=rdefs
+    ) as writer:
+        writer.write_region(data, tuple(slice(0, n) for n in data.shape))
+
+    group = zarr.open_group(store, mode="r")
+    expected = (
+        rdefs if rdefs is not None else {"defaultT": 0, "defaultZ": 2, "model": "color"}
+    )
+    assert group.attrs["omero"]["rdefs"] == expected
+    np.testing.assert_array_equal(group["0"][:], data)
