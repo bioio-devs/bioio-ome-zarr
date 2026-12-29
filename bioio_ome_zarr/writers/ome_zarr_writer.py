@@ -155,6 +155,17 @@ def _validate_shapes(
                     )
 
 
+def _scale_slice(region: slice, level0_size: int, level_size: int) -> slice:
+    """Scale a level-0 slice of one axis to the matching slice of a lower level.
+
+    Both ends are scaled the same way, so that regions which touch at level 0
+    also touch at the lower level. The result covers at least one element.
+    """
+    start = int(region.start) * level_size // level0_size
+    stop = int(region.stop) * level_size // level0_size
+    return slice(start, max(stop, start + 1))
+
+
 # ---------------------
 # Writer
 # ---------------------
@@ -703,20 +714,16 @@ class OMEZarrWriter:
         region_level: Tuple[slice, ...] = region
         for level_index, array in enumerate(self.datasets):
             if level_index > 0:
-                scales = [array.shape[ax] / level0_shape[ax] for ax in range(data.ndim)]
-                scaled_shape = tuple(
-                    max(1, int((region[ax].stop - region[ax].start) * scales[ax]))
-                    for ax in range(data.ndim)
+                region_level = tuple(
+                    _scale_slice(axis_region, level0_size, level_size)
+                    for axis_region, level0_size, level_size in zip(
+                        region, level0_shape, array.shape
+                    )
                 )
                 cur = resize(
-                    cur, scaled_shape, **_RESIZE_KWARGS[self.downsample_filter]
-                )
-                region_level = tuple(
-                    slice(
-                        int(region[ax].start * scales[ax]),
-                        int(region[ax].start * scales[ax]) + int(cur.shape[ax]),
-                    )
-                    for ax in range(data.ndim)
+                    cur,
+                    tuple(s.stop - s.start for s in region_level),
+                    **_RESIZE_KWARGS[self.downsample_filter],
                 )
 
             array[region_level] = cur

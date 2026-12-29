@@ -766,6 +766,42 @@ def test_two_processes_attach_and_write_match_source(tmp_path: pathlib.Path) -> 
     assert_valid_ome_zarr(out_store)
 
 
+@pytest.mark.parametrize(
+    "level_shapes",
+    [
+        # odd sizes, floored at each level
+        [(1, 101, 75), (1, 50, 37), (1, 25, 18)],
+        # factor of 3
+        [(1, 99, 72), (1, 33, 24), (1, 11, 8)],
+    ],
+)
+def test_write_region_tiles_cover_every_level(
+    tmp_path: pathlib.Path, level_shapes: List[Tuple[int, ...]]
+) -> None:
+    # Arrange
+    source = np.full(level_shapes[0], 7, dtype=np.uint8)
+    writer = OMEZarrWriter(
+        store=str(tmp_path / "out.zarr"),
+        level_shapes=level_shapes,
+        dtype=source.dtype,
+    )
+
+    # Act
+    _, size_y, size_x = source.shape
+    for y in range(0, size_y, 16):
+        for x in range(0, size_x, 16):
+            region = (
+                slice(0, 1),
+                slice(y, min(y + 16, size_y)),
+                slice(x, min(x + 16, size_x)),
+            )
+            writer.write_region(source[region], region)
+
+    # Assert
+    for level in writer.datasets:
+        np.testing.assert_array_equal(level[...], 7)
+
+
 @pytest.mark.parametrize("write_path", ["full_volume", "timepoints", "open_region"])
 @pytest.mark.parametrize("downsample_filter", [None, "linear"])
 def test_downsample_filter(
